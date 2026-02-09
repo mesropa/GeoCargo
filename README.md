@@ -1,36 +1,112 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GeoCargo
 
-## Getting Started
+Next.js App Router + Supabase marketplace for loads and drivers.
 
-First, run the development server:
+## Stack
+
+- Next.js (App Router)
+- TypeScript strict
+- TailwindCSS
+- Supabase JS v2
+
+## Environment Variables
+
+Create `.env.local`:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-key>
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_UI_VARIANT=A
+NEXT_PUBLIC_ENABLE_PREMIUM=true
+NEXT_PUBLIC_ENABLE_BOOSTS=true
+NEXT_PUBLIC_ENABLE_PHONE_GATING=false
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NEXT_PUBLIC_UI_VARIANT` supports:
+- `A`: ultra minimal tabs + inline filters.
+- `B`: same data with mobile bottom-sheet filters.
+- `C`: stronger post CTA + map preview placeholder.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Supabase Setup
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Run SQL migration:
 
-## Learn More
+- `supabase/migrations/20260209190000_marketplace.sql`
 
-To learn more about Next.js, take a look at the following resources:
+Optional sample data:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `supabase/seed.sql` (replace `USER_UUID_1`, `USER_UUID_2` first)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Auth URL Configuration
 
-## Deploy on Vercel
+In Supabase dashboard:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Auth > URL Configuration
+- Site URL: `https://<production-domain>`
+- Redirect URLs:
+  - `https://<production-domain>/auth/callback`
+  - `http://localhost:3000/auth/callback`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Important:
+- Set `NEXT_PUBLIC_SITE_URL=https://<production-domain>` in production.
+- The app callback helper avoids localhost fallback in production config.
+
+## Run Locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+## Deploy
+
+1. Deploy Next.js app.
+2. Set production env vars (`NEXT_PUBLIC_SITE_URL` must be your real domain).
+3. Apply Supabase migration SQL.
+4. Configure Supabase Auth URLs exactly as above.
+
+## Key Features
+
+- Mobile-first load/driver feed with large text and actions.
+- Tabs: `Find Load` and `Find Driver`.
+- Filters: from/to, date, trailer, weight/capacity, sort.
+- Posting flows: minimal required fields with validation.
+- Cards: Call (`tel:`), WhatsApp (`wa.me`), Telegram (`t.me`).
+- Reviews with 1-5 stars and average rating on driver cards.
+- Boosts (`24h`, `72h`) with boosted-first sorting.
+- Premium mock toggle with profile-based highlighting.
+- Feature flags for UI variants and phone gating.
+- Auth callback page for magic link/OAuth code exchange.
+- Auth error screen for clear failure handling.
+
+## Database and RLS Summary
+
+- `profiles`: own read/update via RLS.
+- `loads`: public read, authenticated create, owner update/delete.
+- `drivers`: public read, authenticated create, owner update/delete.
+- `reviews`: public read, authenticated create, reviewer update/delete.
+- `boosts`: owner read/create (restricted).
+- `subscriptions`: owner read/create/update (restricted).
+- Trigger: `auth.users` insert auto-creates `profiles` row.
+- Indexed fields include route/date/trailer and listing dates.
+
+## TEST PLAN
+
+1. Anonymous user can open dashboard and read loads/drivers.
+2. Anonymous user cannot create load/driver/review/boost/subscription.
+3. Register with email, confirm via `/auth/callback`, session lands on dashboard.
+4. Login with password and magic link both work.
+5. Sign out returns to login and session refresh is stable.
+6. Create load with required fields; verify appears in `Find Load`.
+7. Create driver with required fields; verify appears in `Find Driver`.
+8. Filters by city/date/trailer/weight-capacity work.
+9. Sorting modes work (`Boosted first`, `Newest`, `Soonest`).
+10. Rate driver (1-5 stars + comment) and verify average updates.
+11. Boost own listing (24h/72h) and verify badge + feed ordering.
+12. Toggle premium (mock) and verify premium badge/highlight behavior.
+13. Change `NEXT_PUBLIC_UI_VARIANT` to `A`, `B`, `C` and verify same data, different UI.
+14. Dark mode date input remains readable.
+15. Empty state renders when filters produce no records.

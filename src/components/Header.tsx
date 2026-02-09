@@ -1,123 +1,83 @@
-﻿'use client';
+'use client';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-
 import LanguageSwitcher from './LanguageSwitcher';
 import ThemeToggle from './ThemeToggle';
-import { supabase } from '../lib/supabaseClient';
+import { createSupabaseBrowserClient } from '../lib/supabaseClient';
+
+const supabase = createSupabaseBrowserClient();
 
 export default function Header() {
-  const router = useRouter();
-
   const pathname = usePathname() || '/en';
-  const parts = pathname.split('/').filter(Boolean);
-  const locale = parts[0] || 'en';
-
-  const homePath = `/${locale}/dashboard?tab=loads`;
-  const loginPath = `/${locale}/login`;
-  const dashboardPath = `/${locale}/dashboard?tab=loads`;
-
-  const [authed, setAuthed] = useState<boolean>(false);
+  const router = useRouter();
+  const locale = pathname.split('/').filter(Boolean)[0] || 'en';
+  const [authed, setAuthed] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
-
-    async function init() {
-      const { data } = await supabase.auth.getUser();
-      if (!mounted) return;
-      setAuthed(!!data?.user);
-    }
-
-    init();
-
+    supabase.auth.getUser().then(({ data }) => setAuthed(Boolean(data.user)));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthed(!!session?.user);
+      setAuthed(Boolean(session?.user));
     });
-
-    return () => {
-      mounted = false;
-      sub?.subscription?.unsubscribe();
-    };
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   async function logout() {
     await supabase.auth.signOut();
-    router.replace(loginPath);
+    router.replace(`/${locale}/login`);
     router.refresh();
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 shadow-md backdrop-blur-xl">
-      <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <Link href={homePath} className="text-xl font-bold tracking-tight text-white">
+    <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-gray-800 dark:bg-gray-950/95">
+      <div className="mx-auto flex max-w-5xl flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="flex items-center justify-between">
+          <Link href={`/${locale}/dashboard?tab=loads`} className="text-2xl font-bold text-gray-900 dark:text-gray-100">
             GeoCargo
           </Link>
-
           <div className="flex items-center gap-2 sm:hidden">
             <ThemeToggle />
-            {!authed ? (
-              <Link
-                href={loginPath}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/90 hover:bg-zinc-800 transition duration-150 active:scale-95"
-              >
-                Log in
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href={dashboardPath}
-                  className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/90 hover:bg-zinc-800 transition duration-150 active:scale-95"
-                >
-                  Dashboard
-                </Link>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/90 hover:bg-zinc-800 transition duration-150 active:scale-95"
-                >
-                  Log out
-                </button>
-              </>
-            )}
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 sm:justify-end sm:gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto">
           <LanguageSwitcher />
-
-          <div className="hidden items-center gap-2 sm:flex">
+          <div className="hidden sm:block">
             <ThemeToggle />
-            {!authed ? (
-              <Link
-                href={loginPath}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/90 hover:bg-zinc-800 transition duration-150 active:scale-95"
-              >
-                Log in
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href={dashboardPath}
-                  className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/90 hover:bg-zinc-800 transition duration-150 active:scale-95"
-                >
-                  Dashboard
-                </Link>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/90 hover:bg-zinc-800 transition duration-150 active:scale-95"
-                >
-                  Log out
-                </button>
-              </>
-            )}
           </div>
+          <Link
+            href={`/${locale}/dashboard?tab=loads`}
+            className="inline-flex h-11 items-center rounded-2xl border border-gray-300 px-4 text-base font-medium text-gray-800 dark:border-gray-700 dark:text-gray-100"
+          >
+            Dashboard
+          </Link>
+          {authed ? (
+            <>
+              <Link
+                href={`/${locale}/profile`}
+                className="inline-flex h-11 items-center rounded-2xl border border-gray-300 px-4 text-base font-medium text-gray-800 dark:border-gray-700 dark:text-gray-100"
+              >
+                Profile
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                className="inline-flex h-11 items-center rounded-2xl bg-gray-900 px-4 text-base font-semibold text-white dark:bg-gray-100 dark:text-gray-900"
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <Link
+              href={`/${locale}/login`}
+              className="inline-flex h-11 items-center rounded-2xl bg-gray-900 px-4 text-base font-semibold text-white dark:bg-gray-100 dark:text-gray-900"
+            >
+              Log in
+            </Link>
+          )}
         </div>
       </div>
     </header>
   );
 }
-

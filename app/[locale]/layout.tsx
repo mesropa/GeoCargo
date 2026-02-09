@@ -1,6 +1,7 @@
 import '../globals.css';
 import type { ReactNode } from 'react';
 
+import AuthSessionSync from '../../src/components/AuthSessionSync';
 import Header from '../../src/components/Header';
 
 export const metadata = {
@@ -11,6 +12,7 @@ export const metadata = {
 export default function LocaleLayout({ children }: { children: ReactNode }) {
   return (
     <>
+      <AuthSessionSync />
       <Header />
       <main className="min-h-screen text-gray-900 dark:text-white">
         {/* Day background */}

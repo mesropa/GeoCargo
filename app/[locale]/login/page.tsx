@@ -1,119 +1,106 @@
 'use client';
 
-import { useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { supabase } from '../../../src/lib/supabaseClient';
+import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { createSupabaseBrowserClient } from '../../../src/lib/supabaseClient';
+import { buildAuthCallbackUrl } from '../../../src/lib/env';
+
+const supabase = createSupabaseBrowserClient();
 
 export default function LoginPage() {
+  const params = useParams();
   const router = useRouter();
+  const locale = String((params as { locale?: string })?.locale || 'en');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [message, setMessage] = useState('');
 
-  const pathname = usePathname() || '/en/login';
-  const parts = pathname.split('/').filter(Boolean);
-  const locale = parts[0] || 'en';
+  const nextPath = `/${locale}/dashboard?tab=loads`;
+  const callbackUrl = buildAuthCallbackUrl(nextPath);
 
-  const registerPath = `/${locale}/register`;
-  const dashboardPath = `/${locale}/dashboard?tab=loads`;
-
-  async function handleLogin(event: React.FormEvent) {
+  async function loginWithPassword(event: React.FormEvent) {
     event.preventDefault();
-    setLoading(true);
     setError('');
-    setSuccess('');
-
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-    if (error) {
-      setError(error.message);
-      setLoading(false);
-      return;
-    }
-
-    setSuccess('Logged in!');
+    setMessage('');
+    setLoading(true);
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
-
-    router.replace(dashboardPath);
+    if (signInError) return setError(signInError.message);
+    router.replace(nextPath);
     router.refresh();
   }
 
+  async function sendMagicLink() {
+    setError('');
+    setMessage('');
+    if (!email.trim()) {
+      setError('Enter your email first.');
+      return;
+    }
+    setLoading(true);
+    const { error: otpError } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        emailRedirectTo: callbackUrl,
+      },
+    });
+    setLoading(false);
+    if (otpError) return setError(otpError.message);
+    setMessage('Magic link sent. Check your email.');
+  }
+
   return (
-    <div className="flex items-center justify-center px-4 py-20 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8 rounded-3xl border border-black/10 bg-white/80 p-8 shadow-[0_10px_30px_rgba(0,0,0,0.06)] backdrop-blur dark:border-white/10 dark:bg-white/5 dark:shadow-[0_0_0_1px_rgba(255,255,255,0.03)]">
-        <div className="text-center">
-          <div className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-            GeoCargo
-          </div>
-          <div className="mt-2 text-sm text-gray-600 dark:text-white/70">
-            Sign in to your account
-          </div>
-        </div>
+    <div className="mx-auto flex max-w-md flex-col gap-4 p-4">
+      <div className="rounded-3xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
+        <h1 className="text-3xl font-semibold text-gray-900 dark:text-gray-100">Sign in</h1>
+        <p className="mt-1 text-lg text-gray-700 dark:text-gray-300">Simple, mobile-first access.</p>
 
-        <form className="mt-6 space-y-4" onSubmit={handleLogin}>
-          <div>
-            <label htmlFor="email" className="text-sm font-medium text-gray-700 dark:text-white/70">
-              Email address
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              className="mt-1 block w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-gray-900 placeholder:text-gray-400 outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-black/20 dark:text-white dark:placeholder:text-white/40"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="password" className="text-sm font-medium text-gray-700 dark:text-white/70">
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              className="mt-1 block w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-gray-900 placeholder:text-gray-400 outline-none focus:border-indigo-400/60 focus:ring-2 focus:ring-indigo-500/15 dark:border-white/10 dark:bg-black/20 dark:text-white dark:placeholder:text-white/40"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          {success && <p className="text-sm text-emerald-500">{success}</p>}
-
+        <form onSubmit={loginWithPassword} className="mt-4 grid gap-3">
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="Email"
+            className="h-12 rounded-2xl border border-gray-300 bg-white px-4 text-lg text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
+          />
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Password"
+            className="h-12 rounded-2xl border border-gray-300 bg-white px-4 text-lg text-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
+          />
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 py-3 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 hover:opacity-95 disabled:opacity-60"
+            className="h-12 rounded-2xl bg-gray-900 text-lg font-semibold text-white disabled:opacity-60 dark:bg-gray-100 dark:text-gray-900"
           >
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
-        <p className="text-center text-sm text-gray-600 dark:text-white/70">
-          Don&apos;t have an account?{' '}
-          <Link href={registerPath} className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200">
+        <button
+          type="button"
+          onClick={sendMagicLink}
+          disabled={loading}
+          className="mt-3 h-12 w-full rounded-2xl border border-gray-300 text-lg font-medium text-gray-800 disabled:opacity-60 dark:border-gray-700 dark:text-gray-100"
+        >
+          Send Magic Link
+        </button>
+
+        {error ? <p className="mt-3 text-base text-rose-600 dark:text-rose-300">{error}</p> : null}
+        {message ? <p className="mt-3 text-base text-emerald-600 dark:text-emerald-300">{message}</p> : null}
+
+        <p className="mt-4 text-base text-gray-700 dark:text-gray-300">
+          No account?{' '}
+          <Link href={`/${locale}/register`} className="font-semibold underline">
             Register
           </Link>
         </p>
-
-        <div className="text-center">
-          <Link
-            href={`/${locale}`}
-            className="text-xs text-gray-500 hover:text-gray-700 dark:text-white/50 dark:hover:text-white/70"
-          >
-            ← Back to Dashboard
-          </Link>
-        </div>
       </div>
     </div>
   );

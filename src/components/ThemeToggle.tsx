@@ -19,11 +19,9 @@ function applyTheme(theme: Theme) {
 
 export default function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     applyTheme(theme);
-    setMounted(true);
   }, [theme]);
 
   function toggle() {
@@ -34,8 +32,6 @@ export default function ThemeToggle() {
       window.localStorage.setItem('theme', next);
     } catch {}
   }
-
-  if (!mounted) return null;
 
   const isDark = theme === 'dark';
 

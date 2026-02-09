@@ -6,6 +6,23 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '../../../../src/lib/supabaseClient';
 
 type Locale = 'en' | 'ru' | 'ka' | 'tr' | 'kz';
+type PostCopy = {
+  title: string;
+  subtitle: string;
+  back: string;
+  from: string;
+  to: string;
+  trailer: string;
+  weight: string;
+  date: string;
+  phone: string;
+  price: string;
+  comment: string;
+  publish: string;
+  publishing: string;
+  ok: string;
+  needLogin: string;
+};
 
 type TrailerType =
   | 'Curtainsider'
@@ -28,7 +45,7 @@ const TRAILERS: TrailerType[] = [
   'Other',
 ];
 
-const copy: Record<Locale, any> = {
+const copy: Record<Locale, PostCopy> = {
   en: {
     title: 'Post a Load',
     subtitle: 'Create a clean listing that people understand fast.',
@@ -185,7 +202,7 @@ function safeClearDraft() {
 
 export default function PostLoadPage() {
   const params = useParams();
-  const locale = ((params as any)?.locale as Locale) || 'en';
+  const locale = (params as { locale?: Locale })?.locale || 'en';
   const t = copy[locale] ?? copy.en;
 
   const router = useRouter();
